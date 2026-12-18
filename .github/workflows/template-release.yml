@@ -1,5 +1,11 @@
 name: template-release
 
+# Releases a template when metadata.version in template.yaml has no tag
+# yet: creates the tag v<version> on the pushed commit and a GitHub release
+# for it. Does nothing when the version is already tagged.
+#
+# Call it on pushes to the default branch; the job needs 'contents: write'.
+
 on:
   workflow_call:
 
@@ -16,13 +22,15 @@ jobs:
           persist-credentials: false
       - uses: runway-templates/schema/.github/actions/setup-tool@main
       - run: tool lint template.yaml
-      - name: create release
+      - name: release new version
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
         run: |
-          sha=$(gh api "repos/${GH_REPO}/git/ref/tags/${TAG}" --jq .object.sha)
-          gh api "repos/${GH_REPO}/git/tags/${sha}" --jq .message \
-            | sed '/^-----BEGIN /,$d' | tail -n +3 > notes.md
-          gh release create "$TAG" --verify-tag --title "$TAG" --notes-file notes.md
+          tag="v$(yq '.metadata.version' template.yaml)"
+          if gh api "repos/${GH_REPO}/git/ref/tags/${tag}" --silent 2>/dev/null; then
+            echo "::notice::${tag} is already released, nothing to do"
+            exit 0
+          fi
+          gh release create "$tag" --target "$SHA" --title "$tag" --generate-notes
