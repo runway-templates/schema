@@ -3,8 +3,10 @@ package schema
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math"
 	"regexp"
+	"slices"
 	"strconv"
 	"unicode/utf8"
 )
@@ -58,6 +60,42 @@ func ValidateInputs(t *Template, values map[string]any) (map[string]any, []Issue
 		normalized[name] = v
 	}
 	return normalized, issues
+}
+
+// ValidateUpgrade checks a change of input values on a deployed app
+// against the 'upgrades' declared in t. previous holds the values of the
+// last deploy, next the values of the new one; both as ValidateInputs
+// returns them. All issues are errors.
+//
+// Only inputs that declare 'upgrades' are checked, and only when the value
+// changes. A change is allowed if upgrades[previous value] lists the next
+// value.
+func ValidateUpgrade(t *Template, previous, next map[string]any) []Issue {
+	if t == nil {
+		return nil
+	}
+	var issues []Issue
+	for _, name := range slices.Sorted(maps.Keys(t.Inputs)) {
+		in := t.Inputs[name]
+		if in.Upgrades == nil {
+			continue
+		}
+		from, hadValue := previous[name].(string)
+		to, hasValue := next[name].(string)
+		if !hadValue || !hasValue || from == to {
+			continue
+		}
+		allowed := in.Upgrades[from]
+		if slices.Contains(allowed, to) {
+			continue
+		}
+		message := fmt.Sprintf("cannot change from %q to %q, allowed: %v", from, to, allowed)
+		if len(allowed) == 0 {
+			message = fmt.Sprintf("cannot change from %q to %q, %q cannot be changed", from, to, from)
+		}
+		issues = append(issues, Issue{Path: "inputs." + name, Message: message, Severity: SeverityError})
+	}
+	return issues
 }
 
 func validateInput(in Input, value any) (any, error) {

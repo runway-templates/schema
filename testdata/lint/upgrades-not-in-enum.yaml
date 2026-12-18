@@ -1,0 +1,29 @@
+# yaml-language-server: $schema=../../v1alpha1.json
+# 'upgrades' names values that are not enum options, and one that lists
+# itself. Schema-valid, but such a path can never be taken.
+apiVersion: schema.runway.horse/templates/v1alpha1
+kind: Template
+
+metadata:
+  name: upgrades-not-in-enum
+  version: 1.0.0
+  displayName: Demo
+  description: A demo template.
+  category: other
+
+inputs:
+  image_tag:
+    type: string
+    default: "8.0"
+    enum: ["8.0", "7.0"]
+    upgrades:
+      "6.0": ["7.0"]
+      "7.0": ["8.0", "9.0"]
+      "8.0": ["8.0"]
+
+services:
+  - name: app
+    image: "example.com/app:${{ inputs.image_tag }}"
+    env:
+      PORT: "8080"
+    minPlan: free-launch

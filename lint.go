@@ -62,6 +62,7 @@ func Lint(t *Template) []Issue {
 	issues = append(issues, lintMinPlan(t)...)
 	issues = append(issues, lintPort(t)...)
 	issues = append(issues, lintDefaults(t)...)
+	issues = append(issues, lintUpgrades(t)...)
 	issues = append(issues, lintConnections(t)...)
 	return issues
 }
@@ -143,6 +144,43 @@ func lintDefaults(t *Template) []Issue {
 		issues = append(issues, found...)
 	}
 	return issues
+}
+
+// lintUpgrades checks that every value named in an input's upgrades is one
+// of its enum options, and that no value lists itself.
+func lintUpgrades(t *Template) []Issue {
+	var issues []Issue
+	for _, name := range slices.Sorted(maps.Keys(t.Inputs)) {
+		in := t.Inputs[name]
+		for _, from := range slices.Sorted(maps.Keys(in.Upgrades)) {
+			for _, message := range upgradeProblems(in, from) {
+				issues = append(issues, Issue{
+					Path:     fmt.Sprintf("inputs.%s.upgrades.%s", name, from),
+					Message:  message,
+					Severity: SeverityError,
+				})
+			}
+		}
+	}
+	return issues
+}
+
+// upgradeProblems returns what is wrong with one entry of in.Upgrades.
+func upgradeProblems(in Input, from string) []string {
+	var problems []string
+	if !enumContains(in.Enum, from) {
+		problems = append(problems, fmt.Sprintf("%q is not one of the enum options", from))
+	}
+	for _, to := range in.Upgrades[from] {
+		switch {
+		case to == from:
+			problems = append(problems, fmt.Sprintf("%q lists itself", from))
+		case !enumContains(in.Enum, to):
+			problems = append(problems, fmt.Sprintf("target %q is not one of the enum options", to))
+		default:
+		}
+	}
+	return problems
 }
 
 // LintFile decodes the template at path and returns its lint issues. It

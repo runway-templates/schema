@@ -218,3 +218,56 @@ func TestValidateInputs_OptionalAbsent(t *testing.T) {
 	_, ok := values["comment"]
 	assert.False(t, ok)
 }
+
+// mongodb declares upgrades 6.0 -> 7.0 -> 8.0: one release at a time, and
+// no way back.
+func TestValidateUpgrade(t *testing.T) {
+	t.Parallel()
+	tmpl := loadFixture(t, "mongodb.yaml")
+
+	tag := func(v string) map[string]any { return map[string]any{"image_tag": v} }
+
+	t.Run("listed change is allowed", func(t *testing.T) {
+		t.Parallel()
+		assert.Empty(t, schema.ValidateUpgrade(tmpl, tag("7.0"), tag("8.0")))
+	})
+
+	t.Run("unchanged value is allowed", func(t *testing.T) {
+		t.Parallel()
+		assert.Empty(t, schema.ValidateUpgrade(tmpl, tag("8.0"), tag("8.0")))
+	})
+
+	t.Run("first deploy is allowed", func(t *testing.T) {
+		t.Parallel()
+		assert.Empty(t, schema.ValidateUpgrade(tmpl, nil, tag("6.0")))
+	})
+
+	t.Run("skipping a release is refused", func(t *testing.T) {
+		t.Parallel()
+		issues := schema.ValidateUpgrade(tmpl, tag("6.0"), tag("8.0"))
+		require.Len(t, issues, 1)
+		assert.Equal(t, "inputs.image_tag", issues[0].Path)
+		assert.Equal(t, schema.SeverityError, issues[0].Severity)
+		assert.Equal(t, `cannot change from "6.0" to "8.0", allowed: [7.0]`, issues[0].Message)
+	})
+
+	t.Run("downgrade is refused", func(t *testing.T) {
+		t.Parallel()
+		issues := schema.ValidateUpgrade(tmpl, tag("8.0"), tag("7.0"))
+		require.Len(t, issues, 1)
+		assert.Equal(t, `cannot change from "8.0" to "7.0", "8.0" cannot be changed`, issues[0].Message)
+	})
+
+	t.Run("input without upgrades may change freely", func(t *testing.T) {
+		t.Parallel()
+		valkey := loadFixture(t, "valkey.yaml")
+		previous := map[string]any{"maxmemory_policy": "noeviction"}
+		next := map[string]any{"maxmemory_policy": "allkeys-lru"}
+		assert.Empty(t, schema.ValidateUpgrade(valkey, previous, next))
+	})
+
+	t.Run("nil template", func(t *testing.T) {
+		t.Parallel()
+		assert.Empty(t, schema.ValidateUpgrade(nil, tag("6.0"), tag("8.0")))
+	})
+}

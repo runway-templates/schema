@@ -24,6 +24,9 @@ inputs:
     type: string
     default: "8.0"
     enum: ["8.0", "7.0", "6.0"]
+    upgrades:
+      "6.0": ["7.0"]
+      "7.0": ["8.0"]
     description: |
       MongoDB version. 8.0 is the current stable. Major-version upgrades
       require following the upstream upgrade procedure (downgrade
