@@ -139,6 +139,17 @@
           "items": { "type": ["string", "integer"] },
           "description": "Restrict the value to one of these options. Items must match 'type' (enforced). UI renders as a dropdown. Only valid for type=string or type=integer."
         },
+        "upgrades": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "type": "string" }
+          },
+          "description": "Optional. Allowed changes of this input on a deployed app: current value -> values it may change to. Any other change is refused. Without it, any change is allowed. Keys and values must be 'enum' options (enforced by lint). Only valid for type=string with 'enum'."
+        },
         "min": {
           "type": "integer",
           "description": "Minimum value (type=integer only)."
@@ -175,6 +186,13 @@
       },
       "additionalProperties": false,
       "allOf": [
+        {
+          "if": { "required": ["upgrades"] },
+          "then": {
+            "required": ["enum"],
+            "properties": { "type": { "const": "string" } }
+          }
+        },
         {
           "if": { "required": ["field"] },
           "then": {

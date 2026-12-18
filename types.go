@@ -45,12 +45,15 @@ type Input struct {
 	Required    bool   `json:"required,omitempty"`
 	Secret      bool   `json:"secret,omitempty"`
 	Enum        []any  `json:"enum,omitempty"`
-	Min         *int   `json:"min,omitempty"`
-	Max         *int   `json:"max,omitempty"`
-	MinLength   *int   `json:"minLength,omitempty"`
-	MaxLength   *int   `json:"maxLength,omitempty"`
-	Pattern     string `json:"pattern,omitempty"`
-	Category    string `json:"category,omitempty"`
+	// Upgrades lists the allowed changes of the value on a deployed app:
+	// current value -> values it may change to. Nil allows any change.
+	Upgrades  map[string][]string `json:"upgrades,omitempty"`
+	Min       *int                `json:"min,omitempty"`
+	Max       *int                `json:"max,omitempty"`
+	MinLength *int                `json:"minLength,omitempty"`
+	MaxLength *int                `json:"maxLength,omitempty"`
+	Pattern   string              `json:"pattern,omitempty"`
+	Category  string              `json:"category,omitempty"`
 	// Field is the part of the connection URL the input takes. Empty
 	// means the full URL. Only set with a connection category.
 	Field string `json:"field,omitempty"`

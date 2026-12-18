@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=../../v1alpha1.json
+# violation: 'upgrades' is only valid for type=string (allOf rule on input
+# definitions).
+apiVersion: schema.runway.horse/templates/v1alpha1
+kind: Template
+
+metadata:
+  name: upgrades-on-integer
+  version: 1.0.0
+  displayName: Demo
+  description: A demo template.
+  category: other
+
+inputs:
+  image_tag:
+    type: integer
+    default: 8
+    enum: [8, 7]
+    upgrades:
+      "7": ["8"]
+
+services:
+  - name: app
+    image: "example.com/app:${{ inputs.image_tag }}"
+    env:
+      PORT: "8080"
+    minPlan: free-launch

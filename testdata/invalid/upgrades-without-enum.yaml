@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=../../v1alpha1.json
+# violation: 'upgrades' needs 'enum' (allOf rule on input definitions).
+apiVersion: schema.runway.horse/templates/v1alpha1
+kind: Template
+
+metadata:
+  name: upgrades-without-enum
+  version: 1.0.0
+  displayName: Demo
+  description: A demo template.
+  category: other
+
+inputs:
+  image_tag:
+    type: string
+    default: "8.0"
+    upgrades:
+      "7.0": ["8.0"]
+
+services:
+  - name: app
+    image: "example.com/app:${{ inputs.image_tag }}"
+    env:
+      PORT: "8080"
+    minPlan: free-launch

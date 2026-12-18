@@ -229,6 +229,38 @@ func TestLint_Defaults(t *testing.T) {
 	})
 }
 
+// Every value named in 'upgrades' must be an enum option, and a value must
+// not list itself.
+func TestLint_Upgrades(t *testing.T) {
+	t.Parallel()
+
+	t.Run("values outside enum and self reference error", func(t *testing.T) {
+		t.Parallel()
+		require.NoError(t, schema.ValidateFile(lintFixture("upgrades-not-in-enum.yaml")))
+
+		issues, err := schema.LintFile(lintFixture("upgrades-not-in-enum.yaml"))
+		require.NoError(t, err)
+
+		for path, message := range map[string]string{
+			"inputs.image_tag.upgrades.6.0": `"6.0" is not one of the enum options`,
+			"inputs.image_tag.upgrades.7.0": `target "9.0" is not one of the enum options`,
+			"inputs.image_tag.upgrades.8.0": `"8.0" lists itself`,
+		} {
+			got := findIssue(t, issues, path)
+			require.NotNil(t, got, path)
+			assert.Equal(t, schema.SeverityError, got.Severity)
+			assert.Equal(t, message, got.Message)
+		}
+	})
+
+	t.Run("valid upgrades are clean", func(t *testing.T) {
+		t.Parallel()
+		for _, is := range schema.Lint(loadFixture(t, "mongodb.yaml")) {
+			assert.NotContains(t, is.Path, ".upgrades.", "unexpected: %s", is)
+		}
+	})
+}
+
 // Connection inputs must fit the value the UI fills in, and each part of
 // the URL goes to one input per category.
 func TestLint_Connections(t *testing.T) {
